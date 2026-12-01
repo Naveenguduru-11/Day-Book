@@ -1,0 +1,36 @@
+import mongoose from 'mongoose';
+const {Schema}=mongoose;
+const money={type:Number,min:0,max:1_000_000_000_000,validate:Number.isSafeInteger};
+const positiveMoney={...money,min:1};
+const common={_id:{type:String,required:true},userId:{type:String,required:true},version:{type:Number,required:true,default:1,min:1},guardVersion:{type:Number,default:0}};
+function record(name,collection,fields,indexes=[]) {
+ const schema=new Schema({...common,...fields},{timestamps:true,versionKey:false,strict:'throw'});
+ schema.index({userId:1,updatedAt:-1});
+ for(const [keys,opts] of indexes) schema.index(keys,opts||{});
+ return mongoose.models[name]||mongoose.model(name,schema,collection);
+}
+const str=(max=300)=>({type:String,maxlength:max});
+export const User=mongoose.models.User||mongoose.model('User',new Schema({_id:String,name:{type:String,required:true,maxlength:80},email:{type:String,required:true,unique:true},passwordHash:{type:String,required:true,select:false},tokenVersion:{type:Number,default:0}},{timestamps:true,versionKey:false,strict:'throw'}));
+export const Preferences=record('Preferences','userPreferences',{currency:{type:String,default:'INR'},timezone:{type:String,default:'Asia/Kolkata'},openingBalanceMinor:{type:Number,default:0,min:-1_000_000_000_000,max:1_000_000_000_000,validate:Number.isSafeInteger},expectedMonthlyIncomeMinor:{...money,default:0},monthlySavingsTargetMinor:{...money,default:0},reminderTime:{type:String,default:'20:00'},notificationsEnabled:{type:Boolean,default:true},theme:{type:String,enum:['system','light','dark'],default:'system'}},[[{userId:1},{unique:true}]]);
+export const Task=record('Task','tasks',{title:{...str(),required:true},description:{...str(3000),default:''},scheduledDate:{type:String,required:true},scheduledTime:{type:String,default:null},categoryId:{type:String,default:null},priority:{type:String,enum:['low','medium','high'],default:'medium'},involvesExpense:{type:Boolean,default:false},plannedAmountMinor:{...money,default:null,validate:value=>value==null||Number.isSafeInteger(value)},taskStatus:{type:String,enum:['pending','completed'],default:'pending'},expenseStatus:{type:String,enum:['not_applicable','awaiting','recorded','no_expense','pending'],default:'not_applicable'},recurrence:{type:String,enum:['none','daily','weekly','monthly'],default:'none'},reminderTime:{type:String,default:null},completedAt:{type:Date,default:null},recurrenceRootId:{type:String,default:null},recurrenceAnchorDate:{type:String,default:null},generatedThrough:{type:String,default:null}},[[{userId:1,scheduledDate:1,taskStatus:1}],[{userId:1,recurrenceRootId:1,scheduledDate:1},{unique:true,partialFilterExpression:{recurrenceRootId:{$type:'string'}}}]]);
+export const Expense=record('Expense','expenses',{taskId:{type:String,default:null},title:{...str(),required:true},amountMinor:{...positiveMoney,required:true},categoryId:{type:String,default:null},expenseDate:{type:String,required:true},expenseTime:{type:String,default:null},notes:{...str(3000),default:''},expenseClassification:{type:String,enum:['essential','non_essential','unclassified'],default:'unclassified'},clientRecordId:{type:String,required:true}},[[{userId:1,clientRecordId:1},{unique:true}],[{userId:1,expenseDate:-1,expenseTime:-1}],[{userId:1,categoryId:1,expenseDate:-1}],[{userId:1,taskId:1}]]);
+export const Income=record('Income','income',{title:{...str(),required:true},amountMinor:{...positiveMoney,required:true},incomeDate:{type:String,required:true},notes:{...str(3000),default:''}},[[{userId:1,incomeDate:-1}]]);
+export const Category=record('Category','categories',{name:{type:String,required:true,maxlength:60},normalizedName:{type:String,required:true}},[[{userId:1,normalizedName:1},{unique:true}]]);
+export const Budget=record('Budget','budgets',{period:{type:String,enum:['daily','weekly','monthly','category'],required:true},amountMinor:{...money,required:true},categoryId:{type:String,default:null},startDate:{type:String,required:true}},[[{userId:1,period:1,startDate:1,categoryId:1},{unique:true}]]);
+export const Goal=record('Goal','savingsGoals',{name:{type:String,required:true,maxlength:120},targetAmountMinor:{...positiveMoney,required:true},targetDate:{type:String,default:null}});
+export const Contribution=record('Contribution','savingsContributions',{goalId:{type:String,required:true},amountMinor:{...positiveMoney,required:true},kind:{type:String,enum:['contribution','withdrawal'],required:true},contributionDate:{type:String,required:true},notes:{...str(3000),default:''}},[[{userId:1,goalId:1,contributionDate:1}]]);
+export const Notification=record('Notification','notifications',{kind:{type:String,enum:['missing_expense','budget','daily_review','recurring','savings'],required:true},title:{type:String,required:true,maxlength:300},body:{type:String,required:true,maxlength:1000},taskId:{type:String,default:null},readAt:{type:Date,default:null},resolvedAt:{type:Date,default:null},dismissedAt:{type:Date,default:null},dedupeKey:{type:String,required:true}},[[{userId:1,dedupeKey:1},{unique:true}],[{userId:1,resolvedAt:1,readAt:1}]]);
+export const DailyReview=record('DailyReview','dailyReviews',{date:{type:String,required:true},confirmed:{type:Boolean,default:false},snoozedUntil:{type:Date,default:null}},[[{userId:1,date:1},{unique:true}]]);
+export const CommandReceipt=record('CommandReceipt','commandReceipts',{commandId:{type:String,required:true},digest:{type:String,required:true},recordId:String,type:String},[[{userId:1,commandId:1},{unique:true}]]);
+export const Tombstone=record('Tombstone','tombstones',{collection:{type:String,required:true},recordId:{type:String,required:true}},[[{userId:1,collection:1,recordId:1},{unique:true}]]);
+export const RefreshToken=mongoose.models.RefreshToken||mongoose.model('RefreshToken',new Schema({_id:String,userId:{type:String,required:true,index:true},familyId:{type:String,required:true,index:true},tokenHash:{type:String,required:true,unique:true},expiresAt:{type:Date,required:true},revokedAt:{type:Date,default:null}},{timestamps:true,versionKey:false,strict:'throw'}));
+RefreshToken.schema.index({expiresAt:1},{expireAfterSeconds:0});
+export const PasswordReset=mongoose.models.PasswordReset||mongoose.model('PasswordReset',new Schema({_id:String,userId:{type:String,required:true,index:true},tokenHash:{type:String,required:true,unique:true},expiresAt:{type:Date,required:true}},{timestamps:true,versionKey:false,strict:'throw'}));
+PasswordReset.schema.index({expiresAt:1},{expireAfterSeconds:0});
+export const collections={tasks:Task,expenses:Expense,income:Income,categories:Category,budgets:Budget,savingsGoals:Goal,savingsContributions:Contribution,notifications:Notification,dailyReviews:DailyReview};
+export const allUserModels=[Preferences,...Object.values(collections),CommandReceipt,Tombstone,RefreshToken,PasswordReset];
+export function plain(record) { if(!record) return null;const doc=record.toObject?record.toObject():record; const {_id,userId,normalizedName,generatedThrough,recurrenceAnchorDate,guardVersion,...rest}=doc;return {id:_id,...rest}; }
+export function publicUser(user) {return {id:user._id,name:user.name,email:user.email,createdAt:user.createdAt};}
+export async function initializeIndexes(){await Promise.all([User, ...allUserModels].map(model=>model.init()));}
+
+

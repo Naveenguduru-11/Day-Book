@@ -1,0 +1,35 @@
+{
+  "name": "Daybook",
+  "short_name": "Daybook",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#f6f7f3",
+  "theme_color": "#28694d",
+  "description": "A daily planner with manually recorded spending and savings insights.",
+  "orientation": "any",
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "icons/Icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/Icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/Icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/Icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

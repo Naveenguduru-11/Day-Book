@@ -1,0 +1,26 @@
+# Render Blueprint for Daybook API (https://render.com/docs/blueprint-spec)
+# Set MONGODB_URI to your MongoDB Atlas replica-set connection string in Render.
+# Note: NODE_ENV=development allows startup without SMTP_HOST; switch to production
+# once SMTP_HOST, HTTPS WEB_APP_URL, and HTTPS CORS_ORIGINS are configured.
+services:
+  - type: web
+    name: daybook-api
+    runtime: node
+    rootDir: backend
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: development
+      - key: TRUST_PROXY
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MONGODB_URI
+        sync: false
+      - key: CORS_ORIGINS
+        value: https://daybook-api.onrender.com
+      - key: WEB_APP_URL
+        value: https://daybook-api.onrender.com

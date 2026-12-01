@@ -1,0 +1,17 @@
+# Secrets and local runtime state
+backend/.env
+backend/.mongodb/
+backend/start-local.ps1
+backend/node_modules/
+backend/coverage/
+*.log
+
+# Flutter / Dart build artifacts
+app/build/
+app/.dart_tool/
+app/.flutter-plugins-dependencies
+app/android/.android-local/
+app/android/.gradle-local/
+app/android/.kotlin/
+app/android/build/
+.DS_Store
