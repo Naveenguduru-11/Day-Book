@@ -2,6 +2,9 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
 import {authenticate,authRouter,profileRouter} from './auth.js';
@@ -20,9 +23,13 @@ function rangeFor(data,query){const today=localClock(data.preferences.timezone).
 function sendMutation(res,result){if(result.status==='conflict')return res.status(409).json({error:{code:result.code,message:result.message},result});if(result.status==='error')return res.status(400).json({error:{code:result.code,message:result.message},result});return res.json(result);}
 function commandFrom(req,type,id,defaultVersion){const commandId=uuid.parse(req.get('Idempotency-Key'));const {id:ignoredId,baseVersion,version,...payload}=req.body||{};return {id:commandId,type,recordId:id,baseVersion:baseVersion??version??defaultVersion,payload};}
 const literalRegex=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const publicDir=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../public');
 export function createApp(config,options={}){
  const app=express();app.disable('x-powered-by');if(config.TRUST_PROXY==='true')app.set('trust proxy',1);
- app.use(helmet());app.use(cors({origin(origin,callback){if(!origin||config.CORS_ORIGINS.split(',').map(s=>s.trim()).includes(origin))return callback(null,true);callback(new AppError(403,'origin_denied','This origin is not allowed.'));},credentials:false,exposedHeaders:['Content-Disposition']}));
+ const allowedOrigins=config.CORS_ORIGINS.split(',').map(s=>s.trim()).filter(Boolean);
+ app.use(helmet({contentSecurityPolicy:{directives:{...helmet.contentSecurityPolicy.getDefaultDirectives(),'script-src':["'self'","'unsafe-inline'","'wasm-unsafe-eval'",'https://www.gstatic.com'],'connect-src':["'self'",'https://www.gstatic.com','https://fonts.gstatic.com','https://fonts.googleapis.com'],'style-src':["'self'","'unsafe-inline'",'https://fonts.googleapis.com'],'font-src':["'self'",'data:','https://fonts.gstatic.com'],'img-src':["'self'",'data:','blob:'],'worker-src':["'self'",'blob:']}}}));
+ app.use(cors((req,callback)=>{const origin=req.get('Origin');const sameOrigin=origin&&req.get('Host')&&origin===`${req.protocol}://${req.get('Host')}`;if(!origin||sameOrigin||allowedOrigins.includes(origin))return callback(null,{origin:true,credentials:false,exposedHeaders:['Content-Disposition']});callback(new AppError(403,'origin_denied','This origin is not allowed.'));}));
+ if(fs.existsSync(path.join(publicDir,'index.html'))){app.use(express.static(publicDir,{setHeaders(res,filePath){if(/(index\.html|flutter_bootstrap\.js|flutter_service_worker\.js)$/i.test(filePath))res.set('Cache-Control','no-store');}}));}
  app.use(express.json({limit:'512kb'}));app.use((req,res,next)=>{res.set('Cache-Control','no-store');next();});
  app.get('/health',(_req,res)=>res.json({status:'ok'}));
  app.use('/api',rateLimit({windowMs:15*60*1000,limit:config.NODE_ENV==='test'?10000:600,standardHeaders:'draft-7',legacyHeaders:false,message:{error:{code:'rate_limited',message:'Too many requests. Try again shortly.'}}}));
